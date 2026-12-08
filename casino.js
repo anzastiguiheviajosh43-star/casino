@@ -1018,7 +1018,7 @@ function cardsHTML(key,cards,o){
     if(at>t){ UI.wake = UI.wake ? Math.min(UI.wake,at) : at; h+=`<div class="slot ghost${o.sm?" sm":""}"></div>`; return; } // aún no sale: lugar vacío
     const anim = t-at<380 ? ` new" style="--d:${((at-t)/1000).toFixed(2)}s` : "";
     if(hidden) h+=`<div class="card back${cls}${anim}"></div>`;
-    else { const r=c[0]==="T"?"10":c[0], s=c[1]; h+=`<div class="card${s==="H"||s==="D"?" r":""}${cls}${anim}"><span class="rk">${r}</span><span class="st">${SUITCH[s]}</span></div>`; }
+    else { const r=c[0]==="T"?"10":c[0], s=c[1]; h+=`<div class="card c4 s${s}${s==="H"||s==="D"?" r":""}${cls}${anim}" data-st="${SUITCH[s]}"><span class="ix">${SUITCH[s]}${r}</span><span class="rk">${r}</span></div>`; }
   });
   if(o.ord) UI.qn += (o.span!==undefined ? o.span : cards.length);
   for(let i=cards.length;i<(o.slots||0);i++) h+=`<div class="slot"></div>`;
@@ -2161,7 +2161,7 @@ window.L2={chipURL,betChip,betChipURL,syncChip,paintIcons,repaintAll};
   const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=rnd(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; };
   const deck=n=>{ const d=[]; for(let k=0;k<(n||1);k++) for(const s of SUITS) for(const r of RANKS) d.push(r+s); return shuffle(d); };
   const cH=(c,o)=>{ o=o||{}; if(c==="??") return `<div class="card back${o.sm?" sm":""}"></div>`; const r=c[0]==="T"?"10":c[0], s=c[1];
-    return `<div class="card${s==="H"||s==="D"?" r":""}${o.sm?" sm":""}${o.dim?" dim":""}${o.hl?" eschl":""}"><span class="rk">${r}</span><span class="st">${SUITCH[s]}</span></div>`; };
+    return `<div class="card c4 s${s}${s==="H"||s==="D"?" r":""}${o.sm?" sm":""}${o.dim?" dim":""}${o.hl?" eschl":""}" data-st="${SUITCH[s]}"><span class="ix">${SUITCH[s]}${r}</span><span class="rk">${r}</span></div>`; };
   const cTxt=c=>(c[0]==="T"?"10":c[0])+SUITCH[c[1]];
   // ---- progreso guardado en este cel
   let ES={bj:{ok:0,n:0,best:0},dr:{ok:0,n:0,streak:0,best:0},pk:{ok:0,n:0},pq:{ok:0,n:0},bq:{ok:0,n:0},rq:{ok:0,n:0}};

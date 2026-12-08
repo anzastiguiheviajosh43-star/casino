@@ -462,6 +462,22 @@ img.l2ci{width:20px;height:20px;flex:none;display:inline-block;vertical-align:mi
 .chip.l2bet b{position:absolute;inset:0;display:grid;place-items:center;font:800 .82rem/1 var(--ui);letter-spacing:-.01em;text-shadow:0 1px 2px rgba(0,0,0,.55);pointer-events:none}.chip.l2bet img{width:100%;height:100%;display:block;image-rendering:pixelated;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
 .chip.l2bet.sel{box-shadow:none}.chip.l2bet.sel img{filter:drop-shadow(0 0 0 var(--brass)) drop-shadow(0 0 5px var(--brass)) drop-shadow(0 6px 6px rgba(0,0,0,.5))}
 img.l2mini{width:15px;height:15px;vertical-align:-3px;margin-right:3px;image-rendering:pixelated}
+
+/* cartas de 4 colores: ♠ gris, ♥ rojo, ♦ azul, ♣ verde · palo grande de fondo y número al centro */
+.card.c4{position:relative;overflow:hidden;display:block;padding:0;color:#fff!important;background:var(--k1)}
+.card.c4.sS{--k1:#45444c;--k2:#2b2a30}
+.card.c4.sH{--k1:#e8645b;--k2:#bd3a33}
+.card.c4.sD{--k1:#2e3ec2;--k2:#1b2785}
+.card.c4.sC{--k1:#5ea94c;--k2:#2f6b27}
+.card.c4::before{content:attr(data-st);position:absolute;left:50%;top:60%;transform:translate(-50%,-50%);font:400 66px/1 "Segoe UI Symbol","Apple Symbols",system-ui,sans-serif;color:var(--k2);pointer-events:none}
+.card.c4 .rk{position:absolute;inset:0;display:grid;place-items:center;padding-top:16%;font-size:29px;line-height:1;letter-spacing:-.04em;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.28)}
+.card.c4 .ix{position:absolute;left:4px;top:3px;font-size:10px;line-height:1;font-weight:800;letter-spacing:.02em;color:#fff;white-space:nowrap}
+.card.c4.sm::before{font-size:52px}.card.c4.sm .rk{font-size:23px}.card.c4.sm .ix{font-size:8.5px;left:3px;top:2px}
+.mycards .card.c4::before{font-size:80px}.mycards .card.c4 .rk{font-size:36px}.mycards .card.c4 .ix{font-size:12px}
+/* estilo Mesa de Cuatro: plano, filo crema y sombra dura */
+.card.c4{border:2px solid #f4efe2;border-radius:6px;box-shadow:0 3px 0 rgba(0,0,0,.45),0 5px 10px rgba(0,0,0,.35)}
+.card.c4 .rk{font-family:"Barlow Semi Condensed",system-ui,sans-serif;font-weight:700}
+.card.c4 .ix{font-family:"Barlow Semi Condensed",system-ui,sans-serif}
 </style>
 
 <div id="l2bgimg" aria-hidden="true"></div><canvas id="l2bg" aria-hidden="true"></canvas>
