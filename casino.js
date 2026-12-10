@@ -5,7 +5,8 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const sumObj = o => r2(Object.values(o||{}).reduce((a,b)=>a+(+b||0),0));
 const SUITS = "SHDC", RANKS = "A23456789TJQK";
 const GNAME = {bac:"Baccarat", rul:"Ruleta", bj:"Blackjack", pk:"Póker"};
-const MAXP = 4;
+const MAXP = 4;          // personas por mesa
+const MAXT = 7;          // lugares en póker: 4 personas + 3 bots
 
 function newShoe(decks){
   const d=[]; for(let k=0;k<decks;k++) for(const s of SUITS) for(const r of RANKS) d.push(r+s);
@@ -21,7 +22,17 @@ const P = (T,id) => T.players[id];
 const seated = T => T.order.filter(id=>T.players[id] && !T.players[id].out);
 const humans = T => seated(T).filter(id=>!T.players[id].bot);
 const seatsUsed = T => seated(T).length;
-function freeSeat(T){ const used=new Set(seated(T).map(id=>T.players[id].seat)); for(let s=0;s<MAXP;s++) if(!used.has(s)) return s; return -1; }
+const seatCap = T => T.game==="pk" ? MAXT : MAXP;
+// llena para personas: ya hay 4 personas, o no queda ningún lugar
+const isFull = T => humans(T).length>=MAXP || seatsUsed(T)>=seatCap(T);
+// personas: lugares 1-4 (si un bot ocupa uno, el bot se recorre a los lugares 5-7); bots: lugares 5-7 primero
+function freeSeat(T,bot){
+  const used=new Set(seated(T).map(id=>T.players[id].seat)), first=bot?[4,5,6,0,1,2,3]:[0,1,2,3], all=[0,1,2,3,4,5,6];
+  for(const s of first) if(!used.has(s)) return s;
+  if(!bot){ const b=seated(T).find(id=>T.players[id].bot && T.players[id].seat<4), to=all.find(s=>s>=4&&!used.has(s));
+    if(b && to!==undefined){ const s0=T.players[b].seat; T.players[b].seat=to; return s0; } }
+  for(const s of all) if(!used.has(s)) return s;
+  return -1; }
 function sortOrder(T){ T.order.sort((a,b)=>(T.players[a].seat??9)-(T.players[b].seat??9)); }
 const pname = (T,id) => (T.players[id]&&T.players[id].name)||"Jugador";
 
@@ -463,7 +474,7 @@ function hostAct(T,uid,a,present){
     case "join": {
       const name=String(d.name||"").replace(/[\u0000-\u001f]/g,"").trim().slice(0,16)||"Jugador";
       if(p && !p.out){ if(p.name!==name){ p.name=name; return true; } return false; }
-      if(seatsUsed(T)>=MAXP) return false;
+      if(isFull(T)) return false;
       if(p){ p.out=false; p.name=name; p.seat=freeSeat(T); p.joined=now(); }
       else { T.players[uid]={name,chips:T.buyIn,seat:freeSeat(T),rebuys:0,joined:now()}; T.order.push(uid); }
       sortOrder(T); addLog(T,`${name} se sentó a la mesa`); return true;
@@ -529,10 +540,10 @@ function switchGame(T,game){
   T.game=game; T.g=initGame(T,game); addLog(T,`Ahora se juega ${GNAME[game]}`); return true;
 }
 function addBot(T){
-  if(T.game!=="pk"||!PK.idle(T)||seatsUsed(T)>=MAXP) return false;
+  if(T.game!=="pk"||!PK.idle(T)||seatsUsed(T)>=MAXT) return false;
   const libres=BOTS.filter(([id])=>!T.players[id]||T.players[id].out); if(!libres.length) return false;
   const b=libres[Math.floor(Math.random()*libres.length)];   // cualquiera de los que no están sentados
-  T.players[b[0]]={name:"Bot "+b[1],chips:T.buyIn,seat:freeSeat(T),rebuys:0,bot:true};
+  T.players[b[0]]={name:"Bot "+b[1],chips:T.buyIn,seat:freeSeat(T,true),rebuys:0,bot:true};
   if(!T.order.includes(b[0])) T.order.push(b[0]); sortOrder(T); addLog(T,`Se sentó Bot ${b[1]}`); return true;
 }
 function removeBot(T){
@@ -590,7 +601,7 @@ const fmt = n => { n=r2(n||0); const a=Math.abs(n); return (n<0?"−":"")+"$"+a.
 const fmtK = n => { n=r2(n); return n>=1000 ? (n%1000 ? (n/1000).toFixed(1) : n/1000)+"K" : String(n); };
 const sgn = n => (n>0?"+":"")+fmt(n);
 const SUITCH = {S:"♠",H:"♥",D:"♦",C:"♣"};
-const SEATC = ["var(--s0)","var(--s1)","var(--s2)","var(--s3)"];
+const SEATC = ["var(--s0)","var(--s1)","var(--s2)","var(--s3)","#ff8a3d","#3ec6ff","#b48cff"];
 const CHIPS = [10,50,100,500,1000,5000,10000];
 const CODECH = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
@@ -846,7 +857,7 @@ function ensureSeat(alias){
   // ¿Ya hay un lugar con este apodo de otro cel (app reinstalada, cel nuevo) y ese cel no está aquí? Es tuyo: tómalo
   const mine=sameNameSeat(T,alias);
   if(mine && !T.players[ST.uid]){ adopt(mine,false); if(!T.players[mine].out) return; }
-  if(seatsUsed(T)<MAXP) sendAct("join",{name:alias});
+  if(!isFull(T)) sendAct("join",{name:alias});
   else toast("La mesa está llena: estás mirando");
 }
 // Si dos cels entran con el mismo apodo, el que llegó después se queda mirando
@@ -1013,7 +1024,7 @@ function cardsHTML(key,cards,o){
     const hidden = c==="??" || (o.hide && o.hide(i));
     const id=key+":"+i+":"+(hidden?"??":c);
     let at=UI.cardAt.get(id);
-    if(at===undefined){ at = UI.first ? 0 : t + (o.ord ? (UI.qn+o.ord(i)) : UI.qn++)*330; UI.cardAt.set(id,at); }
+    if(at===undefined){ at = UI.first ? 0 : t + (o.ord ? (UI.qn+o.ord(i)) : UI.qn++)*(o.step||330); UI.cardAt.set(id,at); }
     const cls=(o.sm?" sm":"")+(o.side&&o.side(i)?" side":"")+(o.dim?" dim":"");
     if(at>t){ UI.wake = UI.wake ? Math.min(UI.wake,at) : at; h+=`<div class="slot ghost${o.sm?" sm":""}"></div>`; return; } // aún no sale: lugar vacío
     const anim = t-at<380 ? ` new" style="--d:${((at-t)/1000).toFixed(2)}s` : "";
@@ -1143,9 +1154,9 @@ function renderSeats(){
   const T=ST.T, g=T.g, pres=presentSet(), by={};
   seated(T).forEach(id=>by[T.players[id].seat]=id);
   let h="";
-  for(let s=0;s<MAXP;s++){
+  for(let s=0;s<MAXT;s++){
     const id=by[s];
-    if(!id){ h+=`<div class="seat free">Libre</div>`; continue; }
+    if(!id){ if(s<MAXP) h+=`<div class="seat free">Libre</div>`; continue; }   // los lugares 5-7 sólo se ven si hay alguien
     const p=T.players[id], away=!p.bot && pres && !pres.has(id);
     const ch=shownChips(T,id), neto=r2(ch - T.buyIn*(1+(p.rebuys||0)));
     const pst=payState(T), pay=payOf(T,id);
@@ -1159,18 +1170,18 @@ function renderSeats(){
     if(g.phase==="bet" && g.bets){ const b=sumObj(g.bets[id]); if(b) tags.push(fmtK(b)); if(g.ready[id]) tags.push("✓ listo"); }
     if(T.game==="pk" && g.ps && g.ps[id]){ if(g.btn===id) tags.push("D"); if(g.ps[id].fold) tags.push("fuera de la mano"); else if(g.ps[id].allin) tags.push("all-in"); }
     h+=`<div data-pid="${esc(id)}" class="seat${id===ST.uid?" me":""}${isTurn(T,id)?" turn":""}${away?" away":""}">
-      <div class="nm">${chipImg(p.name,s)}<span>${esc(p.name)}</span></div>
+      <div class="nm">${chipImg(p.name,s)}<span>${esc(p.bot?p.name.replace(/^Bot /,""):p.name)}</span></div>
       <div class="ch">${fmt(ch)}${delta}</div>
       <div class="tg"><span class="${neto>0?"up":neto<0?"down":""}">${neto?sgn(neto):"±0"}</span>${tags.map(t=>`<span>${t}</span>`).join("")}</div></div>`;
   }
-  $("seats").html=h;
+  $("seats").html=h; { const el=document.getElementById("seats"); if(el) el.classList.toggle("many", seated(T).length>MAXP); }
 }
 function renderWho(){
   const box=$("whoBox"), T=ST.T;
   if(ST.readOnly && ST.canMulti){ box.hidden=false; box.html=`<div><b>Estás mirando.</b> ${READONLY_TXT}</div>`; return; }
   if(UI.dup){ box.hidden=false; box.html=`<div><b>Ya hay alguien jugando como ${esc(UI.dup)} en otro cel.</b> Si eres tú y ese otro cel ya no lo usas, juega aquí. Si es otra persona, cambia tu apodo.</div><div class="row"><button class="btn sm go" data-who="takeback">Soy yo · jugar aquí</button><button class="btn sm" data-who="lobby">Cambiar mi apodo</button></div>`; return; }
   // Mesa llena: si hay bots, se puede tomar su lugar
-  if(!me() && seatsUsed(T)>=MAXP){
+  if(!me() && isFull(T)){
     const bots=seated(T).filter(id=>T.players[id].bot);
     const mine=bots.find(id=>T.players[id].claim && T.players[id].claim.uid===ST.uid);
     box.hidden=false;
@@ -1178,7 +1189,7 @@ function renderWho(){
       ? `<div><b>Listo:</b> tomas el asiento de ${esc(pname(T,mine))} en cuanto termine esta mano.</div>`
       : bots.length
       ? `<div><b>La mesa está llena.</b> Puedes tomar el lugar de un bot${T.game==="pk"&&!PK.idle(T)?"; si está jugando una mano, se retira y entras en la siguiente":""}.</div><div class="row">${bots.map(id=>`<button class="btn sm go" data-who="bot:${esc(id)}">Tomar asiento de ${esc(pname(T,id))}</button>`).join("")}</div>`
-      : `<div><b>La mesa está llena (4 de 4).</b> Estás mirando; si alguien se levanta, te sientas solo.</div>`;
+      : `<div><b>La mesa está llena (${humans(T).length} personas${seatsUsed(T)>humans(T).length?" y "+(seatsUsed(T)-humans(T).length)+" bots":""}).</b> Estás mirando; si alguien se levanta, te sientas solo.</div>`;
     return;
   }
   box.hidden=true;
@@ -1194,7 +1205,7 @@ function autoSeat(T){
   // ¿Ya tienes lugar con este apodo desde otro cel o de antes de reinstalar? Ese es tuyo
   const mine=!T.players[ST.uid] && sameNameSeat(T,getAlias());
   if(mine){ adopt(mine,false); if(!T.players[mine].out) return; }
-  if(seatsUsed(T)>=MAXP) return;
+  if(isFull(T)) return;
   UI.joinAt=now(); sendAct("join",{name:getAlias()});
 }
 function takeBot(id){ const alias=getAlias(); mesaDo(T=>claimBot(T,id,ST.uid,alias)); }
@@ -1221,7 +1232,7 @@ function renderHostbar(){
     const turnId = T.game==="bj" ? (g.phase==="play"&&g.turn&&g.turn.id) : T.game==="pk" ? g.toAct : null;
     if(turnId && turnId!==ST.uid && !(T.players[turnId]||{}).bot && now()-(g.turnAt||0)>15000) b.push(`<button class="btn sm" data-act="skip">Saltar turno de ${esc(pname(T,turnId))}</button>`);
     if(T.game==="pk" && PK.idle(T)){
-      if(seatsUsed(T)<MAXP) b.push(`<button class="btn sm" data-act="addbot">+ Bot</button>`);
+      if(seatsUsed(T)<MAXT && seated(T).filter(id=>T.players[id].bot).length<BOTS.length) b.push(`<button class="btn sm" data-act="addbot">+ Bot</button>`);
       if(seated(T).some(id=>T.players[id].bot)) b.push(`<button class="btn sm" data-act="rmbot">− Bot</button>`);
     }
   }
@@ -1250,7 +1261,7 @@ function betControls(T){
     </div>
     ${others.length?`<div class="waiting">${waiting.length?"Esperando a "+waiting.map(esc).join(", "):"Todos listos"}</div>`:""}`;
 }
-function spectate(T){ return `<div class="waiting">Estás mirando esta mesa.${seatsUsed(T)<MAXP?" Toca “Sentarme” abajo para jugar.":" Está llena."}</div>`; }
+function spectate(T){ return `<div class="waiting">Estás mirando esta mesa.${!isFull(T)?" Toca “Sentarme” abajo para jugar.":" Está llena."}</div>`; }
 function othersDots(T,g,k){
   const ids=Object.keys(g.bets||{}).filter(id=>id!==ST.uid && g.bets[id][k]>0);
   return ids.map(id=>`<i style="background:${SEATC[(T.players[id]||{}).seat||0]}" title="${esc(pname(T,id))}"></i>`).join("");
@@ -1422,10 +1433,10 @@ function renderPk(T,g){
     const p=T.players[id], s=(g.ps||{})[id];
     const tags=[]; if(g.btn===id && g.phase!=="wait") tags.push('<span class="btnD">D</span>');
     let cards="";
-    if(s){ const open = id===ST.uid || (show && g.show && !s.fold); cards=cardsHTML(`pkH${gk(g)}${g.hand}:${id}`, open?s.hole:["??","??"], {sm:true, dim:s.fold}); }
+    if(s){ const open = id===ST.uid || (show && g.show && !s.fold); cards=cardsHTML(`pkH${gk(g)}${g.hand}:${id}`, open?s.hole:["??","??"], {sm:true, dim:s.fold, step:seated(T).length>MAXP?200:330}); }
     const stat = !s ? (g.phase==="wait"?"Listo para jugar":"Entra en la siguiente mano") : show && g.ev && g.ev[id] && g.show ? g.ev[id] : (g.last&&g.last[id]) || (s.fold?"Se retiró":s.allin?"All-in":"");
     ps+=`<div class="pk-p${g.toAct===id?" turn":""}${s&&s.fold?" fold":""}${winners.has(id)&&ms===0?" win":""}">
-      <div class="hd"><b><i style="background:${SEATC[p.seat||0]}"></i><span>${esc(p.name)}${id===ST.uid?" (tú)":""}</span></b>${tags.join("")}</div>
+      <div class="hd"><b><i style="background:${SEATC[p.seat||0]}"></i><span>${esc(p.bot&&list.length>MAXP?p.name.replace(/^Bot /,""):p.name)}${id===ST.uid&&list.length<=MAXP?" (tú)":""}</span></b>${tags.join("")}</div>
       <div class="cards">${cards}</div>
       <div class="st"><span>${fmt(shownChips(T,id))}</span><span>${s&&s.bet?"apuesta "+fmt(s.bet):""}</span></div>
       ${id===ST.uid&&s&&!s.fold&&!show&&g.phase!=="wait"?`<div class="myhand">${esc(myHandTxt(g))}</div>`:""}
@@ -1435,11 +1446,11 @@ function renderPk(T,g){
     : g.phase==="wait" ? `<div class="banner">Póker Texas Hold'em</div>` : `<div class="banner">${PKPH[g.phase]}</div>`;
   $("game").html=`${ban}
     <div class="pk-board"><div class="cards">${board}</div><div class="pot">${pot?"Bote "+fmt(pot):""}</div></div>
-    <div class="pk-ps">${ps}</div>
+    <div class="pk-ps${list.length>MAXP?" many":""}">${ps}</div>
     <p class="note">Sin límite · ciegas ${fmt(g.sb)} / ${fmt(g.bb)} · las cartas de los demás se ven solo al final</p>`;
   // controles
   const p=me(), s=(g.ps||{})[ST.uid];
-  const key=`${g.hand}:${g.k}:${g.phase}:${g.toAct===ST.uid}:${!!UI.move}:${p?p.chips:0}:${seated(T).length}`;
+  const key=`${g.hand}:${g.k}:${g.phase}:${g.toAct===ST.uid}:${!!UI.move}:${p?p.chips:0}:${seated(T).length}:${UI.wake&&UI.wake>now()?UI.wake:0}`;
   if(key===UI.pkKey && $("controls").firstChild) return;
   UI.pkKey=key;
   if(!p){ $("controls").html=spectate(T); return; }

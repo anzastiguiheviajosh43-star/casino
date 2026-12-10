@@ -478,6 +478,22 @@ img.l2mini{width:15px;height:15px;vertical-align:-3px;margin-right:3px;image-ren
 .card.c4{border:2px solid #f4efe2;border-radius:6px;box-shadow:0 3px 0 rgba(0,0,0,.45),0 5px 10px rgba(0,0,0,.35)}
 .card.c4 .rk{font-family:"Barlow Semi Condensed",system-ui,sans-serif;font-weight:700}
 .card.c4 .ix{font-family:"Barlow Semi Condensed",system-ui,sans-serif}
+
+/* póker con más de 4: 4 arriba y los demás centrados abajo, todo más compacto */
+.seats.many{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.seats.many .seat{flex:0 0 calc((100% - 18px) / 4);padding:5px 7px;gap:1px}
+.seats.many .seat .nm{font-size:.8rem}
+.seats.many .seat .ch{font-size:.78rem}
+.seats.many .seat .tg{font-size:.62rem;min-height:.75rem}
+.pk-ps.many{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.pk-ps.many .pk-p{flex:0 0 calc((100% - 12px) / 3);padding:6px 7px;gap:3px;border-radius:12px}
+.pk-ps.many .pk-p .hd b{font-size:.76rem}
+.pk-ps.many .pk-p .hd .btnD{transform:scale(.85)}
+.pk-ps.many .pk-p .cards{gap:3px;min-height:46px;justify-content:center}
+.pk-ps.many .card.sm{width:31px;height:45px}
+.pk-ps.many .card.sm.c4::before{font-size:42px}.pk-ps.many .card.sm.c4 .rk{font-size:19px}.pk-ps.many .card.sm.c4 .ix{font-size:7.5px}
+.pk-ps.many .pk-p .st{font-size:.64rem;justify-content:center;text-align:center;gap:2px 6px}
+.pk-ps.many .pk-p .myhand{display:none}
 </style>
 
 <div id="l2bgimg" aria-hidden="true"></div><canvas id="l2bg" aria-hidden="true"></canvas>
