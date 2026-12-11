@@ -24,7 +24,7 @@ const humans = T => seated(T).filter(id=>!T.players[id].bot);
 const seatsUsed = T => seated(T).length;
 const seatCap = T => T.game==="pk" ? MAXT : MAXP;
 // llena para personas: ya hay 4 personas, o no queda ningún lugar
-const isFull = T => humans(T).length>=MAXP || seatsUsed(T)>=seatCap(T);
+const isFull = T => humans(T).length>=MAXP || (seatsUsed(T)>=seatCap(T) && !seated(T).some(id=>T.players[id].bot));
 // personas: lugares 1-4 (si un bot ocupa uno, el bot se recorre a los lugares 5-7); bots: lugares 5-7 primero
 function freeSeat(T,bot){
   const used=new Set(seated(T).map(id=>T.players[id].seat)), first=bot?[4,5,6,0,1,2,3]:[0,1,2,3], all=[0,1,2,3,4,5,6];
@@ -271,7 +271,8 @@ function handName(ev){
   if(ev[0]===7) return "Póker de "+RNAME[ev[1]];
   return HNAME[ev[0]];
 }
-const BOTS = [["bot-1","Lupe"],["bot-2","Toño"],["bot-3","Chayo"]];
+const BOTS = [["bot-1","Lupe"],["bot-2","Toño"],["bot-3","Chayo"],["bot-4","Memo"],["bot-5","Rocío"],["bot-6","Don Pancho"],
+  ["bot-7","Kike"],["bot-8","La Güera"],["bot-9","Chucho"],["bot-10","Paty"],["bot-11","El Profe"]];
 const PK = {
   blinds(T){ const bb=Math.max(2, Math.round(T.buyIn/200)*2); return {bb, sb:bb/2}; },
   init(T){ const b=PK.blinds(T); return {phase:"wait",hand:0,deck:"",board:[],btn:null,ps:{},toAct:null,cur:0,minR:b.bb,bb:b.bb,sb:b.sb,k:0,pots:null,show:false,last:{},ev:{}}; },
@@ -452,7 +453,15 @@ const PK = {
 const BOTSTYLE={
   "bot-1":{tight:0.08,  aggr:0.30, bluff:0.025,slow:0.10, tiltP:0.2, modes:[["seguro",0.6],["normal",0.35],["agresivo",0.05]]},   // Lupe: la roca
   "bot-2":{tight:-0.06, aggr:0.85, bluff:0.16, slow:0.05, tiltP:0.7, modes:[["agresivo",0.5],["normal",0.35],["seguro",0.15]]},   // Toño: el loco
-  "bot-3":{tight:0.02,  aggr:0.55, bluff:0.09, slow:0.35, tiltP:0.35, modes:[["normal",0.5],["agresivo",0.25],["seguro",0.25]]}    // Chayo: la tiburona
+  "bot-3":{tight:0.02,  aggr:0.55, bluff:0.09, slow:0.35, tiltP:0.35, modes:[["normal",0.5],["agresivo",0.25],["seguro",0.25]]},   // Chayo: la tiburona
+  "bot-4":{tight:0.05,  aggr:0.50, bluff:0.05, slow:0.15, tiltP:0.05, modes:[["normal",0.8],["seguro",0.1],["agresivo",0.1]]},    // Memo: el calculador, juega de libro y casi nunca se calienta
+  "bot-5":{tight:-0.10, aggr:0.18, bluff:0.02, slow:0.05, tiltP:0.3, modes:[["normal",0.6],["seguro",0.3],["agresivo",0.1]]},     // Rocío: la que todo lo paga, difícil de bluffear
+  "bot-6":{tight:0.11,  aggr:0.75, bluff:0.07, slow:0.20, tiltP:0.1, modes:[["seguro",0.4],["normal",0.4],["agresivo",0.2]]},     // Don Pancho: el viejo lobo, entra poco pero pega fuerte
+  "bot-7":{tight:-0.12, aggr:0.25, bluff:0.06, slow:0.02, tiltP:0.6, modes:[["normal",0.5],["agresivo",0.3],["seguro",0.2]]},     // Kike: el novato, juega casi todo y se emociona
+  "bot-8":{tight:0.04,  aggr:0.45, bluff:0.08, slow:0.55, tiltP:0.25, modes:[["normal",0.5],["seguro",0.3],["agresivo",0.2]]},    // La Güera: la tramposa, se hace la débil con manos buenas
+  "bot-9":{tight:0.15,  aggr:0.20, bluff:0.01, slow:0.05, tiltP:0.15, modes:[["seguro",0.7],["normal",0.3]]},                     // Chucho: el nervioso, sólo juega cartas muy buenas
+  "bot-10":{tight:-0.02,aggr:0.60, bluff:0.12, slow:0.25, tiltP:0.5, modes:[["seguro",0.33],["normal",0.34],["agresivo",0.33]]},   // Paty: la impredecible, cambia de estilo a cada rato
+  "bot-11":{tight:-0.03,aggr:0.95, bluff:0.20, slow:0.08, tiltP:0.4, modes:[["agresivo",0.6],["normal",0.3],["seguro",0.1]]}      // El Profe: el maniático, sube y sube
 };
 const BOTMODE={seguro:{t:0.10,b:0.3,a:0.6}, normal:{t:0,b:1,a:1}, agresivo:{t:-0.06,b:1.6,a:1.35}};
 
@@ -475,6 +484,10 @@ function hostAct(T,uid,a,present){
       const name=String(d.name||"").replace(/[\u0000-\u001f]/g,"").trim().slice(0,16)||"Jugador";
       if(p && !p.out){ if(p.name!==name){ p.name=name; return true; } return false; }
       if(isFull(T)) return false;
+      if(seatsUsed(T)>=seatCap(T)){   // mesa llena con bots: se levanta uno para dejarle lugar a la persona
+        if(T.game!=="pk"||!PK.idle(T)) return false;
+        const b=seated(T).filter(id=>T.players[id].bot).pop(); delete T.players[b]; T.order=T.order.filter(x=>x!==b); if(T.g.ps) delete T.g.ps[b];
+      }
       if(p){ p.out=false; p.name=name; p.seat=freeSeat(T); p.joined=now(); }
       else { T.players[uid]={name,chips:T.buyIn,seat:freeSeat(T),rebuys:0,joined:now()}; T.order.push(uid); }
       sortOrder(T); addLog(T,`${name} se sentó a la mesa`); return true;
@@ -1232,7 +1245,7 @@ function renderHostbar(){
     const turnId = T.game==="bj" ? (g.phase==="play"&&g.turn&&g.turn.id) : T.game==="pk" ? g.toAct : null;
     if(turnId && turnId!==ST.uid && !(T.players[turnId]||{}).bot && now()-(g.turnAt||0)>15000) b.push(`<button class="btn sm" data-act="skip">Saltar turno de ${esc(pname(T,turnId))}</button>`);
     if(T.game==="pk" && PK.idle(T)){
-      if(seatsUsed(T)<MAXT && seated(T).filter(id=>T.players[id].bot).length<BOTS.length) b.push(`<button class="btn sm" data-act="addbot">+ Bot</button>`);
+      if(seatsUsed(T)<MAXT && seated(T).filter(id=>T.players[id].bot).length<BOTS.length){ b.push(`<button class="btn sm" data-act="addbot">+ Bot</button>`); if(MAXT-seatsUsed(T)>1) b.push(`<button class="btn sm" data-act="fillbots">Llenar con bots</button>`); }
       if(seated(T).some(id=>T.players[id].bot)) b.push(`<button class="btn sm" data-act="rmbot">− Bot</button>`);
     }
   }
@@ -1494,6 +1507,7 @@ function onBarClick(e){
   const act=a.dataset.act;
   if(act==="force") mesaDo(T=>{ if(T.g.phase==="bet"&&Object.keys(T.g.bets).length){ GAMES[T.game].deal(T); return true; } return false; });
   else if(act==="skip"){ const k=ST.T.g.k; mesaDo(T=>T.g.k===k && (T.game==="bj"?BJ.skip(T):PK.skip(T))); }
+  else if(act==="fillbots"){ mesaDo(T=>{ let n=0; while(seatsUsed(T)<MAXT && addBot(T)) n++; return n>0; }); }
   else if(act==="addbot"){ const want=seated(ST.T).filter(id=>ST.T.players[id].bot).length+1; mesaDo(T=>seated(T).filter(id=>T.players[id].bot).length<want && addBot(T)); }
   else if(act==="rmbot"){ const want=seated(ST.T).filter(id=>ST.T.players[id].bot).length-1; mesaDo(T=>seated(T).filter(id=>T.players[id].bot).length>want && removeBot(T)); }
   else if(act==="leave"){ if(inHand(ST.T,ST.uid)){ toast("Termina la mano antes de dejar tu lugar"); return; } sendAct("leave",{}); closeMesa(); toast("Dejaste tu lugar; tus fichas se guardan si regresas"); }
@@ -2056,7 +2070,7 @@ $$("gearBtn").onclick=()=>openSheet("setSheet");
 
 // ---------- Mesa Nueva: rodillos ----------
 const NAMES=["La Racha","Dealer HDP","All-in o nada","Noche de Suerte","El Bluff","Doble o Nada","Mesa Dorada","As de Oro","Todo al Rojo","Flor Imperial","La Ficha Loca","Casa Llena"];
-const REELS=[{k:"juego",t:"JUEGO",items:[["bac","Baccarat"],["rul","Ruleta"],["bj","Blackjack"],["pk","Póker"]].filter(x=>!(window.OFFLINE&&x[0]==="pk"))},
+const REELS=[{k:"juego",t:"JUEGO",items:[["bac","Baccarat"],["rul","Ruleta"],["bj","Blackjack"],["pk","Póker"]]},
   {k:"fichas",t:"FICHAS",items:[["5000","5K"],["10000","10K"],["50000","50K"],["100000","100K"]]},
   {k:"nombre",t:"NOMBRE",items:NAMES.map(n=>[n])}];
 const CHC={"5000":"#c8352b","10000":"#2a64c9","50000":"#2f9a62","100000":"#16130f"};
